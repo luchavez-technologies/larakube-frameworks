@@ -19,9 +19,16 @@ final class Frameworks
 
         $frameworks = [];
 
-        foreach (glob($this->directory.'/*/framework.yaml') ?: [] as $file) {
-            $framework = Framework::fromDirectory(dirname($file));
-            $frameworks[$framework->slug] = $framework;
+        // scandir, not glob: glob finds nothing inside a phar, and the LaraKube CLI ships as one.
+        foreach (scandir($this->directory) ?: [] as $entry) {
+            if ($entry !== '.' && $entry !== '..' && is_file("{$this->directory}/{$entry}/framework.yaml")) {
+                $framework = Framework::fromDirectory("{$this->directory}/{$entry}");
+                $frameworks[$framework->slug] = $framework;
+            }
+        }
+
+        if ($frameworks === []) {
+            throw new InvalidFramework("No framework definitions found in {$this->directory}.");
         }
 
         ksort($frameworks);
