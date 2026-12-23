@@ -1,0 +1,71 @@
+<?php
+
+use LaraKube\Frameworks\Framework;
+use LaraKube\Frameworks\Frameworks;
+use LaraKube\Frameworks\InvalidFramework;
+use Symfony\Component\Yaml\Yaml;
+
+it('reads every framework in the package', function (): void {
+    $frameworks = app(Frameworks::class)->all();
+
+    expect($frameworks)->toHaveKey('laravel-rust')
+        ->and($frameworks['laravel-rust'])->toBeInstanceOf(Framework::class);
+});
+
+it('reads what Laravel Rust needs', function (): void {
+    $rust = app(Frameworks::class)->find('laravel-rust');
+
+    expect($rust->label)->toBe('Laravel Rust')
+        ->and($rust->has('runs_queue_workers'))->toBeTrue()
+        ->and($rust->has('hidden'))->toBeFalse()
+        ->and($rust->laravelCliFlag)->toBe('--rust')
+        ->and($rust->console('about'))->toBe('./app about')
+        ->and($rust->sourceConsole('about'))->toBe('cargo run --quiet -- about')
+        ->and($rust->migrateCommand())->toBe('./app migrate --force')
+        ->and($rust->devPorts)->toBe([['name' => 'App', 'port' => 8000], ['name' => 'Vite', 'port' => 5173]])
+        ->and($rust->developmentCacheMounts)->toBe(['/usr/local/cargo/registry' => 'registry'])
+        ->and($rust->databaseDrivers)->toBe(['postgres', 'mysql', 'sqlite']);
+});
+
+it('renders the Dockerfile from the package', function (): void {
+    $rust = app(Frameworks::class)->find('laravel-rust');
+
+    $dockerfile = view($rust->dockerfileView())->render();
+
+    expect($dockerfile)->toContain('AS deploy')
+        ->and($dockerfile)->toContain('CMD ["./app"]')
+        ->and($dockerfile)->not->toContain('{{--');
+});
+
+it('finds a Laravel Rust project by its Laravel crate', function (): void {
+    $rust = app(Frameworks::class)->find('laravel-rust');
+    $project = sys_get_temp_dir().'/frameworks-'.bin2hex(random_bytes(4));
+    mkdir($project);
+
+    file_put_contents("{$project}/Cargo.toml", "[dependencies]\nserde = \"1\"\n");
+    expect($rust->matches($project))->toBeFalse();
+
+    file_put_contents("{$project}/Cargo.toml", "[dependencies]\nlaravel-rs = \"0.3\"\n");
+    expect($rust->matches($project))->toBeTrue();
+
+    unlink("{$project}/Cargo.toml");
+    rmdir($project);
+});
+
+it('says which field of a definition is wrong', function (array $change, string $message): void {
+    $data = Yaml::parseFile(__DIR__.'/../frameworks/laravel-rust/framework.yaml');
+
+    expect(fn () => Framework::fromArray(array_replace_recursive($data, $change), '/x/laravel-rust'))
+        ->toThrow(InvalidFramework::class, $message);
+})->with([
+    'unknown trait' => [['traits' => ['flies']], '[traits] must be one of'],
+    'bad category' => [['category' => 'game'], '[category] must be one of'],
+    'port as text' => [['deploy' => ['container_port' => '8000']], '[deploy.container_port] must be a whole number'],
+    'broken pattern' => [['detect' => ['pattern' => '/(/']], '[detect.pattern] must be a valid regular expression'],
+]);
+
+it('refuses a definition in a folder of another name', function (): void {
+    $data = Yaml::parseFile(__DIR__.'/../frameworks/laravel-rust/framework.yaml');
+
+    expect(fn () => Framework::fromArray($data, '/x/rust'))->toThrow(InvalidFramework::class, 'folder named laravel-rust');
+});

@@ -1,0 +1,76 @@
+slug: laravel-rust
+label: Laravel Rust
+description: A Laravel application built with Rust (Inertia, Vite, queues, scheduler).
+category: fullstack
+tech: Rust
+beta: true
+
+# What the LaraKube CLI and LaraKube Cloud may do with it.
+traits:
+  - joins_commons
+  - laravel_app
+  - laravel_cli
+  - uses_database_url
+  - runs_queue_workers
+  - runs_scheduler
+  - deployable
+  - uses_npm
+
+scaffold:
+  command: new
+  laravel_cli_flag: --rust
+
+console:
+  # Runs a console command in the built app.
+  built: ./app
+  # Runs it from source, compiling first when the code changed.
+  source: cargo run --quiet --
+
+rebuild:
+  scripts: [dev:server, dev:queue, dev:vite]
+
+development:
+  # The toolchain image, named by its runtime; the LaraKube CLI picks the version.
+  builder: rust
+  command: cargo run
+  # The toolchain ships lld in a folder named after its version and the computer's processor.
+  setup: mkdir -p /dev-cache/linker && ln -sf "$(rustc --print target-libdir)/../bin/gcc-ld/ld.lld" /dev-cache/linker/ld.lld
+  environment:
+    CARGO_TARGET_DIR: /dev-cache/target
+    CARGO_BUILD_BUILD_DIR: /dev-cache/target
+    # Full debug info needs far more memory to link.
+    CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    # Linking is most of a rebuild, and lld is several times faster than the system's linker.
+    RUSTFLAGS: -Clink-arg=-fuse-ld=lld
+    COMPILER_PATH: /dev-cache/linker
+  # Only the registry: the rest of CARGO_HOME holds the toolchain.
+  cache_mounts:
+    /usr/local/cargo/registry: registry
+  ports:
+    - { name: App, port: 8000 }
+    - { name: Vite, port: 5173 }
+
+workspace_runtime: rust
+
+deploy:
+  container_port: 8000
+  health_path: /up
+  # A console command, run by `console.built` before the server starts.
+  migrate: migrate --force
+  proxy_command: ./app
+
+public_env_prefixes: [VITE_]
+
+drivers:
+  database: [postgres, mysql, sqlite]
+  cache: [redis, memcached, database]
+
+detect:
+  # Every file in one group must exist.
+  markers:
+    - [Cargo.toml]
+  # A project is this framework when this file depends on a Laravel crate.
+  manifest: Cargo.toml
+  pattern: '/^\s*[A-Za-z0-9_-]*laravel[A-Za-z0-9_-]*\s*=/im'
+  # Files that show a repository holds a buildable app.
+  repo_files: [Cargo.lock, src/main.rs]

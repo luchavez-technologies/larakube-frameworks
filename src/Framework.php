@@ -1,0 +1,197 @@
+<?php
+
+namespace LaraKube\Frameworks;
+
+use Symfony\Component\Yaml\Yaml;
+
+/**
+ * One framework LaraKube can create, run and deploy, read from its folder's framework.yaml.
+ * The LaraKube CLI and LaraKube Cloud read the same definition, so neither asks the other what a
+ * framework needs.
+ */
+final readonly class Framework
+{
+    /** Every trait a definition may list. */
+    public const array TRAITS = [
+        'joins_commons',
+        'laravel_app',
+        'laravel_cli',
+        'uses_database_url',
+        'runs_queue_workers',
+        'runs_scheduler',
+        'deployable',
+        'uses_npm',
+        'hidden',
+    ];
+
+    /**
+     * @param  list<string>  $traits
+     * @param  list<string>  $rebuildScripts
+     * @param  array<string, string>  $developmentEnvironment
+     * @param  array<string, string>  $developmentCacheMounts
+     * @param  list<array{name: string, port: int}>  $devPorts
+     * @param  list<string>  $publicEnvPrefixes
+     * @param  list<string>  $databaseDrivers
+     * @param  list<string>  $cacheDrivers
+     * @param  list<list<string>>  $markerFiles
+     * @param  list<string>  $repoFiles
+     */
+    public function __construct(
+        public string $slug,
+        public string $label,
+        public string $description,
+        public string $category,
+        public string $tech,
+        public bool $beta,
+        public array $traits,
+        public string $scaffoldCommand,
+        public ?string $laravelCliFlag,
+        public ?string $consoleCommand,
+        public ?string $sourceConsoleCommand,
+        public array $rebuildScripts,
+        public string $rebuildScriptFlags,
+        public ?string $developmentBuilder,
+        public string $devCommand,
+        public ?string $developmentSetupCommand,
+        public array $developmentEnvironment,
+        public array $developmentCacheMounts,
+        public array $devPorts,
+        public string $workspaceRuntime,
+        public int $containerPort,
+        public string $healthProbePath,
+        public ?string $migrate,
+        public string $proxyCommand,
+        public ?string $postEnvSetupCommand,
+        public array $publicEnvPrefixes,
+        public array $databaseDrivers,
+        public array $cacheDrivers,
+        public array $markerFiles,
+        public ?string $detectManifest,
+        public ?string $detectPattern,
+        public array $repoFiles,
+        public string $directory,
+    ) {}
+
+    /** Reads a framework's folder: its framework.yaml, with the Dockerfile template beside it. */
+    public static function fromDirectory(string $directory): self
+    {
+        $data = Yaml::parseFile($directory.'/framework.yaml');
+
+        if (! is_array($data)) {
+            throw new InvalidFramework("{$directory}/framework.yaml is not a YAML mapping.");
+        }
+
+        return self::fromArray($data, $directory);
+    }
+
+    /** @param  array<mixed>  $data */
+    public static function fromArray(array $data, string $directory): self
+    {
+        $field = new Fields($data);
+        $slug = $field->string('slug');
+
+        if (basename($directory) !== $slug) {
+            throw new InvalidFramework("Framework [{$slug}] must live in a folder named {$slug}.");
+        }
+
+        $traits = $field->strings('traits');
+
+        foreach ($traits as $trait) {
+            if (! in_array($trait, self::TRAITS, true)) {
+                throw InvalidFramework::field($slug, 'traits', 'one of '.implode(', ', self::TRAITS).", not {$trait}");
+            }
+        }
+
+        $pattern = $field->nullableString('detect.pattern');
+
+        if ($pattern !== null && @preg_match($pattern, '') === false) {
+            throw InvalidFramework::field($slug, 'detect.pattern', 'a valid regular expression');
+        }
+
+        return new self(
+            slug: $slug,
+            label: $field->string('label'),
+            description: $field->string('description'),
+            category: $field->oneOf('category', ['fullstack', 'cms', 'frontend', 'docs']),
+            tech: $field->string('tech'),
+            beta: $field->bool('beta'),
+            traits: $traits,
+            scaffoldCommand: $field->string('scaffold.command'),
+            laravelCliFlag: $field->nullableString('scaffold.laravel_cli_flag'),
+            consoleCommand: $field->nullableString('console.built'),
+            sourceConsoleCommand: $field->nullableString('console.source'),
+            rebuildScripts: $field->strings('rebuild.scripts'),
+            rebuildScriptFlags: $field->nullableString('rebuild.flags') ?? '',
+            developmentBuilder: $field->nullableString('development.builder'),
+            devCommand: $field->string('development.command'),
+            developmentSetupCommand: $field->nullableString('development.setup'),
+            developmentEnvironment: $field->stringMap('development.environment'),
+            developmentCacheMounts: $field->stringMap('development.cache_mounts'),
+            devPorts: $field->ports('development.ports'),
+            workspaceRuntime: $field->string('workspace_runtime'),
+            containerPort: $field->int('deploy.container_port'),
+            healthProbePath: $field->string('deploy.health_path'),
+            migrate: $field->nullableString('deploy.migrate'),
+            proxyCommand: $field->string('deploy.proxy_command'),
+            postEnvSetupCommand: $field->nullableString('deploy.post_env_setup'),
+            publicEnvPrefixes: $field->strings('public_env_prefixes'),
+            databaseDrivers: $field->strings('drivers.database'),
+            cacheDrivers: $field->strings('drivers.cache'),
+            markerFiles: $field->groups('detect.markers'),
+            detectManifest: $field->nullableString('detect.manifest'),
+            detectPattern: $pattern,
+            repoFiles: $field->strings('detect.repo_files'),
+            directory: $directory,
+        );
+    }
+
+    public function has(string $trait): bool
+    {
+        return in_array($trait, $this->traits, true);
+    }
+
+    /** A console command as the built app runs it, or null when the framework has no console. */
+    public function console(string $command): ?string
+    {
+        return $this->consoleCommand === null ? null : "{$this->consoleCommand} {$command}";
+    }
+
+    /** The same command run from source, compiling first when the code changed. */
+    public function sourceConsole(string $command): ?string
+    {
+        return $this->sourceConsoleCommand === null ? null : "{$this->sourceConsoleCommand} {$command}";
+    }
+
+    /** The command a migration init container runs before the server starts, or null. */
+    public function migrateCommand(): ?string
+    {
+        return $this->migrate === null ? null : $this->console($this->migrate);
+    }
+
+    /** The Blade view that renders this framework's production Dockerfile, or null when it has none. */
+    public function dockerfileView(): ?string
+    {
+        return is_file($this->directory.'/dockerfile.blade.php')
+            ? FrameworksServiceProvider::VIEWS.'::'.$this->slug.'.dockerfile'
+            : null;
+    }
+
+    /** Whether a project folder holds this framework, by its marker files and Laravel dependency. */
+    public function matches(string $projectPath): bool
+    {
+        if ($this->detectManifest !== null) {
+            $manifest = "{$projectPath}/{$this->detectManifest}";
+
+            return is_file($manifest)
+                && ($this->detectPattern === null || preg_match($this->detectPattern, (string) file_get_contents($manifest)) === 1);
+        }
+
+        foreach ($this->markerFiles as $group) {
+            if ($group !== [] && array_filter($group, fn (string $file): bool => ! file_exists("{$projectPath}/{$file}")) === []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

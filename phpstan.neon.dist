@@ -1,0 +1,8 @@
+parameters:
+    level: 8
+    paths:
+        - src
+    tmpDir: build/phpstan
+    # Definitions come from YAML files, so is_array()/is_string() guards are needed
+    # even where a docblock already names the type.
+    treatPhpDocTypesAsCertain: false
