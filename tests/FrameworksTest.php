@@ -3,6 +3,7 @@
 use LaraKube\Frameworks\Framework;
 use LaraKube\Frameworks\Frameworks;
 use LaraKube\Frameworks\InvalidFramework;
+use LaraKube\Frameworks\Starter;
 use Symfony\Component\Yaml\Yaml;
 
 it('reads every framework in the package', function (): void {
@@ -69,3 +70,21 @@ it('refuses a definition in a folder of another name', function (): void {
 
     expect(fn () => Framework::fromArray($data, '/x/rust'))->toThrow(InvalidFramework::class, 'folder named laravel-rust');
 });
+
+it('says where a new Laravel Rust app starts from and names it', function (): void {
+    $starter = app(Frameworks::class)->find('laravel-rust')->starter;
+
+    expect($starter->repository)->toBe('laravel/rust');
+
+    $files = $starter->name([
+        'Cargo.toml' => "[package]\nname = \"laravel-rust-skeleton\"\nversion = \"0.1.0\"\n\n[dependencies]\nname = \"other\"\n",
+        'src/main.rs' => 'fn main() {}',
+    ], 'shop');
+
+    expect($files['Cargo.toml'])->toBe("[package]\nname = \"shop\"\nversion = \"0.1.0\"\n\n[dependencies]\nname = \"other\"\n")
+        ->and($files['src/main.rs'])->toBe('fn main() {}');
+});
+
+it('refuses an app name the Laravel CLI would refuse', function (string $name): void {
+    expect(Starter::invalidName($name))->not->toBeNull();
+})->with(['1shop', 'my shop', 'shop.app', '']);

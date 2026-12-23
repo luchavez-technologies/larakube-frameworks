@@ -21,7 +21,8 @@ WORKDIR /src
 ENV CARGO_BUILD_BUILD_DIR=/src/target
 
 # Compiles only the dependencies, so code changes don't rebuild them. The starter has a library and a binary.
-COPY Cargo.toml Cargo.lock ./
+# Cargo.lock* also matches no file: an app made in LaraKube Cloud has no lock file until it is first built.
+COPY Cargo.toml Cargo.lock* ./
 RUN mkdir src && echo 'fn main() {}' > src/main.rs && touch src/lib.rs \
     && cargo build --release \
     && rm -rf src

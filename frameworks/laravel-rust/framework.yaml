@@ -20,6 +20,12 @@ scaffold:
   command: new
   laravel_cli_flag: --rust
 
+# Where a new app starts from, as `laravel new --rust` makes it: the newest stable release of this
+# repository, unpacked without its top folder, with the app's name written into Cargo.toml.
+starter:
+  repository: laravel/rust
+  name_in: cargo
+
 console:
   # Runs a console command in the built app.
   built: ./app
@@ -73,4 +79,5 @@ detect:
   manifest: Cargo.toml
   pattern: '/^\s*[A-Za-z0-9_-]*laravel[A-Za-z0-9_-]*\s*=/im'
   # Files that show a repository holds a buildable app.
-  repo_files: [Cargo.lock, src/main.rs]
+  # Cargo.lock is optional: a new app has none until it is first built, and the image build makes one.
+  repo_files: [src/main.rs]

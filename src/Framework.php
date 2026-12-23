@@ -70,6 +70,7 @@ final readonly class Framework
         public ?string $detectPattern,
         public array $repoFiles,
         public string $directory,
+        public ?Starter $starter = null,
     ) {}
 
     /** Reads a framework's folder: its framework.yaml, with the Dockerfile template beside it. */
@@ -101,6 +102,15 @@ final readonly class Framework
                 throw InvalidFramework::field($slug, 'traits', 'one of '.implode(', ', self::TRAITS).", not {$trait}");
             }
         }
+
+        $starterRepository = $field->nullableString('starter.repository');
+        if ($starterRepository !== null && preg_match('#^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$#', $starterRepository) !== 1) {
+            throw InvalidFramework::field($slug, 'starter.repository', 'owner/name');
+        }
+        $starter = $starterRepository === null ? null : new Starter(
+            $starterRepository,
+            $field->nullableString('starter.name_in') === null ? null : $field->oneOf('starter.name_in', Starter::NAME_IN),
+        );
 
         $pattern = $field->nullableString('detect.pattern');
 
@@ -142,6 +152,7 @@ final readonly class Framework
             detectPattern: $pattern,
             repoFiles: $field->strings('detect.repo_files'),
             directory: $directory,
+            starter: $starter,
         );
     }
 
