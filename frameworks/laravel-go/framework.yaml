@@ -1,0 +1,74 @@
+slug: laravel-go
+label: Laravel Go
+description: A Laravel application built with Go (Inertia, Vite, queues, scheduler).
+category: fullstack
+tech: Go
+beta: true
+
+# What the LaraKube CLI and LaraKube Cloud may do with it.
+traits:
+  - joins_commons
+  - laravel_app
+  - laravel_cli
+  - uses_database_url
+  - runs_queue_workers
+  - runs_scheduler
+  - deployable
+  - uses_npm
+
+scaffold:
+  command: new
+  laravel_cli_flag: --go
+
+# Where a new app starts from, as `laravel new --go` makes it: the newest stable release of this
+# repository, unpacked without its top folder. Its Go module is `app` and its own imports use that
+# path, so nothing is renamed.
+starter:
+  repository: laravel/go
+
+console:
+  # Runs a console command in the built app.
+  built: ./app
+  # Runs it from source, compiling first.
+  source: go run .
+
+rebuild:
+  scripts: [dev:server, dev:queue, dev:vite]
+  # Events from the developer's computer don't reliably cross the mount, so the watcher polls.
+  flags: -build.poll true -build.poll_interval 500
+
+development:
+  # The toolchain image, named by its runtime; the LaraKube CLI picks the version.
+  builder: go
+  command: go run .
+  environment:
+    GOMODCACHE: /dev-cache/mod
+    GOCACHE: /dev-cache/build
+  ports:
+    - { name: App, port: 8000 }
+    - { name: Vite, port: 5173 }
+
+workspace_runtime: go
+
+deploy:
+  container_port: 8000
+  health_path: /up
+  # A console command, run by `console.built` before the server starts.
+  migrate: migrate --force
+  proxy_command: ./app
+
+public_env_prefixes: [VITE_]
+
+drivers:
+  database: [postgres, mysql, sqlite]
+  cache: [redis, memcached, database]
+
+detect:
+  # Every file in one group must exist.
+  markers:
+    - [go.mod]
+  # A project is this framework when this module requires a Laravel module.
+  manifest: go.mod
+  pattern: '/^\s*(?:require\s+)?[^\s()]*laravel[^\s()]*\s+v[^\s]+/im'
+  # Files that show a repository holds a buildable app.
+  repo_files: [go.sum]

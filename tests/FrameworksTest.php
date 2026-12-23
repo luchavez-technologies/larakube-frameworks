@@ -88,3 +88,27 @@ it('says where a new Laravel Rust app starts from and names it', function (): vo
 it('refuses an app name the Laravel CLI would refuse', function (string $name): void {
     expect(Starter::invalidName($name))->not->toBeNull();
 })->with(['1shop', 'my shop', 'shop.app', '']);
+
+it('finds a Laravel Go project by its Laravel module', function (): void {
+    $go = app(Frameworks::class)->find('laravel-go');
+    $project = sys_get_temp_dir().'/frameworks-'.bin2hex(random_bytes(4));
+    mkdir($project);
+
+    file_put_contents("{$project}/go.mod", "module app\n\nrequire github.com/google/uuid v1.6.0\n");
+    expect($go->matches($project))->toBeFalse();
+
+    file_put_contents("{$project}/go.mod", "module app\n\ngo 1.27\n\nrequire go.laravel.com v0.5.0\n");
+    expect($go->matches($project))->toBeTrue();
+
+    unlink("{$project}/go.mod");
+    rmdir($project);
+});
+
+it('starts a new Laravel Go app as its release is, since its imports use the module path', function (): void {
+    $starter = app(Frameworks::class)->find('laravel-go')->starter;
+    $files = ['go.mod' => "module app\n", 'main.go' => "import \"app/bootstrap\"\n"];
+
+    expect($starter->repository)->toBe('laravel/go')
+        ->and($starter->nameIn)->toBeNull()
+        ->and($starter->name($files, 'shop'))->toBe($files);
+});
