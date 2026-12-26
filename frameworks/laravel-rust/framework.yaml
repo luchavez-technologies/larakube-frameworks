@@ -39,6 +39,15 @@ development:
   # The toolchain image, named by its runtime; the LaraKube CLI picks the version.
   builder: rust
   command: cargo run
+  # Local development compiles the app once for the whole pod; the server, the queue worker and the
+  # scheduler all run that one result, and keep running the last good one while a new one compiles.
+  build:
+    command: cargo build
+    # Where the compiler leaves the program, as a shell expression: it is named after the package, as in the image build.
+    artifact: /dev-cache/target/debug/$(cargo pkgid | sed 's/.*#//; s/@.*//')
+    # An edit to one of these files starts a new build.
+    watch: [src, database/migrations, database/schema, Cargo.toml, Cargo.lock]
+    extensions: [rs, sql, toml, lock]
   # The toolchain ships lld in a folder named after its version and the computer's processor.
   setup: mkdir -p /dev-cache/linker && ln -sf "$(rustc --print target-libdir)/../bin/gcc-ld/ld.lld" /dev-cache/linker/ld.lld
   environment:

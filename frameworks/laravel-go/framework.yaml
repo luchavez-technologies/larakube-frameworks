@@ -41,6 +41,16 @@ development:
   # The toolchain image, named by its runtime; the LaraKube CLI picks the version.
   builder: go
   command: go run .
+  # Local development compiles the app once for the whole pod; the server, the queue worker and the
+  # scheduler all run that one result, and keep running the last good one while a new one compiles.
+  build:
+    command: go build -o /dev-cache/out/app .
+    # Where the compiler leaves the program.
+    artifact: /dev-cache/out/app
+    # An edit to one of these files starts a new build.
+    watch: [.]
+    extensions: [go, mod, sum]
+    exclude: [bootstrap/ssr, node_modules, public, resources, storage]
   environment:
     GOMODCACHE: /dev-cache/mod
     GOCACHE: /dev-cache/build

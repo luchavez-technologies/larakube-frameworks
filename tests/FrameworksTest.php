@@ -112,3 +112,15 @@ it('starts a new Laravel Go app as its release is, since its imports use the mod
         ->and($starter->nameIn)->toBeNull()
         ->and($starter->name($files, 'shop'))->toBe($files);
 });
+
+it('says how local development compiles the app once', function (string $slug, string $command, array $extensions): void {
+    $framework = app(Frameworks::class)->find($slug);
+
+    expect($framework->developmentBuildCommand)->toBe($command)
+        ->and($framework->developmentBuildArtifact)->toStartWith('/dev-cache/')
+        ->and($framework->developmentBuildWatch)->not->toBeEmpty()
+        ->and($framework->developmentBuildExtensions)->toBe($extensions);
+})->with([
+    'Laravel Rust' => ['laravel-rust', 'cargo build', ['rs', 'sql', 'toml', 'lock']],
+    'Laravel Go' => ['laravel-go', 'go build -o /dev-cache/out/app .', ['go', 'mod', 'sum']],
+]);

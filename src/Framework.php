@@ -29,6 +29,9 @@ final readonly class Framework
      * @param  list<string>  $rebuildScripts
      * @param  array<string, string>  $developmentEnvironment
      * @param  array<string, string>  $developmentCacheMounts
+     * @param  list<string>  $developmentBuildWatch
+     * @param  list<string>  $developmentBuildExtensions
+     * @param  list<string>  $developmentBuildExclude
      * @param  list<array{name: string, port: int}>  $devPorts
      * @param  list<string>  $publicEnvPrefixes
      * @param  list<string>  $databaseDrivers
@@ -55,6 +58,11 @@ final readonly class Framework
         public ?string $developmentSetupCommand,
         public array $developmentEnvironment,
         public array $developmentCacheMounts,
+        public ?string $developmentBuildCommand,
+        public ?string $developmentBuildArtifact,
+        public array $developmentBuildWatch,
+        public array $developmentBuildExtensions,
+        public array $developmentBuildExclude,
         public array $devPorts,
         public string $workspaceRuntime,
         public int $containerPort,
@@ -137,6 +145,11 @@ final readonly class Framework
             developmentSetupCommand: $field->nullableString('development.setup'),
             developmentEnvironment: $field->stringMap('development.environment'),
             developmentCacheMounts: $field->stringMap('development.cache_mounts'),
+            developmentBuildCommand: $field->nullableString('development.build.command'),
+            developmentBuildArtifact: $field->nullableString('development.build.artifact'),
+            developmentBuildWatch: $field->strings('development.build.watch'),
+            developmentBuildExtensions: $field->strings('development.build.extensions'),
+            developmentBuildExclude: $field->strings('development.build.exclude'),
             devPorts: $field->ports('development.ports'),
             workspaceRuntime: $field->string('workspace_runtime'),
             containerPort: $field->int('deploy.container_port'),
