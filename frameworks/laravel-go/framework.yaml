@@ -22,6 +22,53 @@ scaffold:
   # The larakube-builder image that holds this framework's installer.
   builder: go:1.27
 
+console:
+  # Runs a console command in the built app.
+  built: ./app
+  # Runs it from source, compiling first.
+  source: go run .
+
+rebuild:
+  scripts: [dev:server, dev:queue, dev:vite]
+  # Events from the developer's computer don't reliably cross the mount, so the watcher polls.
+  flags: -build.poll true -build.poll_interval 500
+
+development:
+  # The toolchain image, named by its runtime; the LaraKube CLI picks the version.
+  builder: go
+  command: go run .
+  # Local development compiles the app once for the whole pod; the server, the queue worker and the
+  # scheduler all run that one result, and keep running the last good one while a new one compiles.
+  build:
+    command: go build -o /dev-cache/out/app .
+    # Where the compiler leaves the program.
+    artifact: /dev-cache/out/app
+    # An edit to one of these files starts a new build.
+    watch: [.]
+    extensions: [go, mod, sum]
+    exclude: [bootstrap/ssr, node_modules, public, resources, storage]
+  environment:
+    GOMODCACHE: /dev-cache/mod
+    GOCACHE: /dev-cache/build
+  ports:
+    - { name: App, port: 8000 }
+    - { name: Vite, port: 5173 }
+
+workspace_runtime: go
+
+deploy:
+  container_port: 8000
+  health_path: /up
+  # A console command, run by `console.built` before the server starts.
+  migrate: migrate --force
+  proxy_command: ./app
+
+public_env_prefixes: [VITE_]
+
+drivers:
+  database: [postgres, mysql, sqlite]
+  cache: [redis, memcached, database]
+
 detect:
   # Every file in one group must exist.
   markers:
