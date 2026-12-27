@@ -52,6 +52,12 @@ final readonly class Framework
         public ?string $laravelCliFlag,
         /** The builder image a new app is made in, as `<image>:<version>` of the larakube-builder repository. */
         public ?string $builder,
+        /**
+         * The starter kits the installer offers, as flag name => label. `react` is passed as `--react`.
+         *
+         * @var array<string, string>
+         */
+        public array $kits,
         public ?string $consoleCommand,
         public ?string $sourceConsoleCommand,
         public array $rebuildScripts,
@@ -133,6 +139,13 @@ final readonly class Framework
             }
         }
 
+        $kits = $field->stringMap('scaffold.kits');
+        foreach (array_keys($kits) as $kit) {
+            if (preg_match('/^[a-z][a-z0-9-]*$/', (string) $kit) !== 1) {
+                throw InvalidFramework::field($slug, 'scaffold.kits', 'flag names such as react, each with a label');
+            }
+        }
+
         $builder = $field->nullableString('scaffold.builder');
         if ($builder !== null && preg_match('/^[a-z][a-z0-9-]*:[0-9]+(\.[0-9]+)*$/', $builder) !== 1) {
             throw InvalidFramework::field($slug, 'scaffold.builder', '<image>:<version>, such as php:8.5');
@@ -167,6 +180,7 @@ final readonly class Framework
             scaffoldCommand: $field->string('scaffold.command'),
             laravelCliFlag: $field->nullableString('scaffold.laravel_cli_flag'),
             builder: $builder,
+            kits: $kits,
             consoleCommand: $field->nullableString('console.built'),
             sourceConsoleCommand: $field->nullableString('console.source'),
             rebuildScripts: $field->strings('rebuild.scripts'),

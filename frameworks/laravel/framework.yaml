@@ -19,6 +19,12 @@ scaffold:
   laravel_cli_flag: --php
   # The larakube-builder image that holds this framework's installer.
   builder: php:8.5
+  # The starter kits `laravel new` offers: the flag it takes, and the name people know it by.
+  kits:
+    react: React
+    vue: Vue
+    svelte: Svelte
+    livewire: Livewire
 
 console:
   # Runs a console command in the app.

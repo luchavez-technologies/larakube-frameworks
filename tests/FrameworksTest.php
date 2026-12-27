@@ -196,3 +196,9 @@ it('names no starter repo, since a new app is made by its official installer', f
             ->and($framework->builder)->not->toBeNull();
     }
 });
+
+it('lists the starter kits a framework\'s installer offers', function (): void {
+    expect(app(Frameworks::class)->find('laravel')->kits)->toBe(['react' => 'React', 'vue' => 'Vue', 'svelte' => 'Svelte', 'livewire' => 'Livewire'])
+        ->and(app(Frameworks::class)->find('laravel-go')->kits)->toBe([])
+        ->and(app(Frameworks::class)->find('statamic')->kits)->toBe([]);
+});
