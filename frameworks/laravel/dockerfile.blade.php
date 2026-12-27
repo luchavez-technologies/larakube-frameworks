@@ -71,9 +71,10 @@ FROM base AS assets
 USER root
 RUN {!! $nodeInstall !!}
 WORKDIR /var/www/html
-# Packages first, in their own layer: a build reuses it until package-lock.json changes.
-COPY --chown=www-data:www-data package.json package-lock.json ./
-RUN npm ci
+# Packages first, in their own layer: a build reuses it until they change. A new app has no
+# package-lock.json until someone installs its packages, so the build installs without one then.
+COPY --chown=www-data:www-data package.json package-lock.json* ./
+RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 COPY --chown=www-data:www-data . .
 # BuildKit and buildah leave secret mount contents out of a layer's cache key,
 # so without this the build layer below could be reused after the injected .env

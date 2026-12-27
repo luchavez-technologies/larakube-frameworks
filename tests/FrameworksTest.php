@@ -170,7 +170,7 @@ it('renders the PHP Dockerfile from what it is given', function (array $with, ar
         expect($dockerfile)->not->toContain($text);
     }
 })->with([
-    'a plain app' => [[], ['FROM base AS assets', 'npm run build'], ['install-php-extensions', 'volume_data/sqlite', 'web/app/uploads']],
+    'a plain app' => [[], ['FROM base AS assets', 'npm run build', 'COPY --chown=www-data:www-data package.json package-lock.json* ./', 'if [ -f package-lock.json ]; then npm ci; else npm install; fi'], ['install-php-extensions', 'volume_data/sqlite', 'web/app/uploads']],
     'extensions and an Alpine image' => [['phpExtensions' => ['gd', 'exif'], 'osSuffix' => '-alpine'], ['RUN install-php-extensions gd exif'], []],
     'a SQLite file' => [['sqlite' => true], ['mkdir -p .infrastructure/volume_data/sqlite'], []],
     'WordPress' => [['bedrock' => true], ['web/app/uploads'], ['FROM base AS assets', 'Sub-paths will be handled']],
@@ -203,4 +203,14 @@ it('refuses a Dockerfile borrowed from a framework that has none', function (): 
 
     expect(fn () => Framework::fromArray($definition, app(Frameworks::class)->directory().'/statamic'))
         ->toThrow(InvalidFramework::class, 'deploy.dockerfile');
+});
+
+it('starts a new Laravel app from laravel/laravel as it is, and builds it before it has a lock file', function (): void {
+    $laravel = app(Frameworks::class)->find('laravel');
+
+    expect($laravel->starter?->repository)->toBe('laravel/laravel')
+        ->and($laravel->starter->name(['composer.json' => '{}'], 'shop'))->toBe(['composer.json' => '{}'])
+        ->and($laravel->has('npm_lock_optional'))->toBeTrue()
+        ->and(app(Frameworks::class)->find('statamic')->starter)->toBeNull()
+        ->and(app(Frameworks::class)->find('laravel-go')->has('npm_lock_optional'))->toBeFalse();
 });
