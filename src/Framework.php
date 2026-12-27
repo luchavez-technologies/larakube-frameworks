@@ -38,6 +38,7 @@ final readonly class Framework
      * @param  list<string>  $cacheDrivers
      * @param  list<list<string>>  $markerFiles
      * @param  list<string>  $repoFiles
+     * @param  list<string>  $phpExtensions
      */
     public function __construct(
         public string $slug,
@@ -79,6 +80,9 @@ final readonly class Framework
         public array $repoFiles,
         public string $directory,
         public ?Starter $starter = null,
+        public ?string $detectUnless = null,
+        public array $phpExtensions = [],
+        public ?string $dockerfileOf = null,
     ) {}
 
     /** Reads a framework's folder: its framework.yaml, with the Dockerfile template beside it. */
@@ -126,6 +130,18 @@ final readonly class Framework
             throw InvalidFramework::field($slug, 'detect.pattern', 'a valid regular expression');
         }
 
+        $unless = $field->nullableString('detect.unless');
+
+        if ($unless !== null && @preg_match($unless, '') === false) {
+            throw InvalidFramework::field($slug, 'detect.unless', 'a valid regular expression');
+        }
+
+        $dockerfileOf = $field->nullableString('deploy.dockerfile');
+
+        if ($dockerfileOf !== null && ! is_file(dirname($directory)."/{$dockerfileOf}/dockerfile.blade.php")) {
+            throw InvalidFramework::field($slug, 'deploy.dockerfile', 'a framework that has a Dockerfile template');
+        }
+
         return new self(
             slug: $slug,
             label: $field->string('label'),
@@ -166,6 +182,9 @@ final readonly class Framework
             repoFiles: $field->strings('detect.repo_files'),
             directory: $directory,
             starter: $starter,
+            detectUnless: $unless,
+            phpExtensions: $field->strings('php_extensions'),
+            dockerfileOf: $dockerfileOf,
         );
     }
 
@@ -192,24 +211,44 @@ final readonly class Framework
         return $this->migrate === null ? null : $this->console($this->migrate);
     }
 
-    /** The Blade view that renders this framework's production Dockerfile, or null when it has none. */
+    /**
+     * The Blade view that renders this framework's production Dockerfile, or null when it has none.
+     * A framework built the same way as another names that one in `deploy.dockerfile` and has no
+     * template of its own.
+     */
     public function dockerfileView(): ?string
     {
+        if ($this->dockerfileOf !== null) {
+            return FrameworksServiceProvider::VIEWS.'::'.$this->dockerfileOf.'.dockerfile';
+        }
+
         return is_file($this->directory.'/dockerfile.blade.php')
             ? FrameworksServiceProvider::VIEWS.'::'.$this->slug.'.dockerfile'
             : null;
     }
 
-    /** Whether a project folder holds this framework, by its marker files and Laravel dependency. */
+    /** Whether a project folder holds this framework: its marker files, and what its manifest requires. */
     public function matches(string $projectPath): bool
     {
         if ($this->detectManifest !== null) {
             $manifest = "{$projectPath}/{$this->detectManifest}";
 
-            return is_file($manifest)
-                && ($this->detectPattern === null || preg_match($this->detectPattern, (string) file_get_contents($manifest)) === 1);
+            if (! is_file($manifest) || ! $this->hasMarkers($projectPath)) {
+                return false;
+            }
+
+            $contents = (string) file_get_contents($manifest);
+
+            return ($this->detectPattern === null || preg_match($this->detectPattern, $contents) === 1)
+                && ($this->detectUnless === null || preg_match($this->detectUnless, $contents) !== 1);
         }
 
+        return $this->hasMarkers($projectPath);
+    }
+
+    /** Whether every file of one marker group is in the folder. */
+    private function hasMarkers(string $projectPath): bool
+    {
         foreach ($this->markerFiles as $group) {
             if ($group !== [] && array_filter($group, fn (string $file): bool => ! file_exists("{$projectPath}/{$file}")) === []) {
                 return true;

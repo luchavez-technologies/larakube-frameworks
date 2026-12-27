@@ -124,3 +124,83 @@ it('says how local development compiles the app once', function (string $slug, s
     'Laravel Rust' => ['laravel-rust', 'cargo build', ['rs', 'sql', 'toml', 'lock']],
     'Laravel Go' => ['laravel-go', 'go build -o /dev-cache/out/app .', ['go', 'mod', 'sum']],
 ]);
+
+it('reads what Laravel needs', function (): void {
+    $laravel = app(Frameworks::class)->find('laravel');
+
+    expect($laravel->label)->toBe('Laravel')
+        ->and($laravel->has('laravel_cli'))->toBeTrue()
+        ->and($laravel->has('runs_queue_workers'))->toBeFalse()
+        ->and($laravel->laravelCliFlag)->toBe('--php')
+        ->and($laravel->console('about'))->toBe('php artisan about')
+        ->and($laravel->sourceConsole('about'))->toBeNull()
+        ->and($laravel->migrateCommand())->toBeNull()
+        ->and($laravel->developmentBuilder)->toBeNull()
+        ->and($laravel->containerPort)->toBe(80)
+        ->and($laravel->postEnvSetupCommand)->toBe('php artisan key:generate --no-interaction')
+        ->and($laravel->databaseDrivers)->toBe(['postgres', 'mysql', 'mariadb', 'sqlite'])
+        ->and($laravel->phpExtensions)->toBe([]);
+});
+
+it('builds a Statamic app as a Laravel app, with the extensions Statamic needs', function (): void {
+    $statamic = app(Frameworks::class)->find('statamic');
+
+    expect($statamic->dockerfileView())->toBe(app(Frameworks::class)->find('laravel')->dockerfileView())
+        ->and($statamic->phpExtensions)->toBe(['gd', 'exif'])
+        ->and($statamic->has('laravel_cli'))->toBeFalse()
+        ->and($statamic->scaffoldCommand)->toBe('statamic:new');
+});
+
+it('renders the PHP Dockerfile from what it is given', function (array $with, array $has, array $lacks): void {
+    $dockerfile = view(app(Frameworks::class)->find('laravel')->dockerfileView(), [
+        'phpVersion' => '8.4', 'serverVariation' => 'frankenphp', 'osSuffix' => '', 'phpExtensions' => [],
+        'nodeInstall' => 'apt-get update && apt-get install -y nodejs npm', 'ssr' => false, 'sqlite' => false, 'bedrock' => false,
+        ...$with,
+    ])->render();
+
+    expect($dockerfile)->toContain('FROM docker.io/serversideup/php:8.4-frankenphp'.($with['osSuffix'] ?? '').' AS base')
+        ->and($dockerfile)->toContain('apt-get update && apt-get install')
+        ->and($dockerfile)->not->toContain('{{--');
+
+    foreach ($has as $text) {
+        expect($dockerfile)->toContain($text);
+    }
+
+    foreach ($lacks as $text) {
+        expect($dockerfile)->not->toContain($text);
+    }
+})->with([
+    'a plain app' => [[], ['FROM base AS assets', 'npm run build'], ['install-php-extensions', 'volume_data/sqlite', 'web/app/uploads']],
+    'extensions and an Alpine image' => [['phpExtensions' => ['gd', 'exif'], 'osSuffix' => '-alpine'], ['RUN install-php-extensions gd exif'], []],
+    'a SQLite file' => [['sqlite' => true], ['mkdir -p .infrastructure/volume_data/sqlite'], []],
+    'WordPress' => [['bedrock' => true], ['web/app/uploads'], ['FROM base AS assets', 'Sub-paths will be handled']],
+]);
+
+it('tells a Laravel project from a Statamic one, and from a folder that only has composer.json', function (): void {
+    $frameworks = app(Frameworks::class);
+    $project = sys_get_temp_dir().'/frameworks-'.bin2hex(random_bytes(4));
+    mkdir($project);
+
+    file_put_contents("{$project}/composer.json", '{"require": {"laravel/framework": "^12.0"}}');
+    expect($frameworks->find('laravel')->matches($project))->toBeFalse();
+
+    touch("{$project}/artisan");
+    expect($frameworks->find('laravel')->matches($project))->toBeTrue()
+        ->and($frameworks->find('statamic')->matches($project))->toBeFalse();
+
+    file_put_contents("{$project}/composer.json", '{"require": {"laravel\/framework": "^12.0", "statamic\/cms": "^5.0"}}');
+    expect($frameworks->find('laravel')->matches($project))->toBeFalse()
+        ->and($frameworks->find('statamic')->matches($project))->toBeTrue();
+
+    unlink("{$project}/composer.json");
+    unlink("{$project}/artisan");
+    rmdir($project);
+});
+
+it('refuses a Dockerfile borrowed from a framework that has none', function (): void {
+    $definition = Yaml::parseFile(app(Frameworks::class)->directory().'/statamic/framework.yaml');
+    $definition['deploy']['dockerfile'] = 'nowhere';
+
+    expect(fn () => Framework::fromArray($definition, app(Frameworks::class)->directory().'/statamic'))
+        ->toThrow(InvalidFramework::class, 'deploy.dockerfile');
+});

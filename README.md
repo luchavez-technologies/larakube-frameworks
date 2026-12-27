@@ -25,6 +25,10 @@ A framework with a `starter` says where a new app begins: the newest stable rele
 
 Every definition is checked when it is read: a missing field or one of the wrong kind throws `InvalidFramework`, naming the framework and the field.
 
+A framework built the same way as another names it in `deploy.dockerfile` and has no template of its own: Statamic is built from Laravel's. `php_extensions` lists what a PHP framework needs installed. `detect.unless` is a pattern that rules a project out, so a Statamic app, which also requires Laravel, is not taken for a plain Laravel one.
+
+The PHP Dockerfile takes plain values (PHP version, server, extensions and so on, listed at its top), so it knows nothing about whoever renders it.
+
 ## Adding a framework
 
 1. Make `frameworks/<slug>/framework.yaml`; the folder name must match `slug`.

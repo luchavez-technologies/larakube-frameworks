@@ -1,0 +1,54 @@
+slug: statamic
+label: Statamic
+description: A flat-file or database CMS built on top of Laravel.
+category: cms
+tech: PHP
+beta: false
+
+# What the LaraKube CLI and LaraKube Cloud may do with it. Queue workers and the scheduler come
+# from the app's own features, as for Laravel.
+traits:
+  - joins_commons
+  - laravel_app
+  - deployable
+
+scaffold:
+  command: statamic:new
+
+console:
+  # Runs a console command in the app.
+  built: php artisan
+
+development:
+  command: composer run dev
+  ports:
+    - { name: App, port: 8000 }
+    - { name: Vite, port: 5173 }
+
+workspace_runtime: php
+
+# Statamic resizes images with GD and reads their EXIF data.
+php_extensions: [gd, exif]
+
+deploy:
+  container_port: 80
+  health_path: /up
+  proxy_command: php artisan
+  # Run once the app's .env exists.
+  post_env_setup: php artisan key:generate --no-interaction
+  # A Statamic app is a Laravel app, and its image is built the same way.
+  dockerfile: laravel
+
+public_env_prefixes: [VITE_]
+
+drivers:
+  database: [postgres, mysql, mariadb, sqlite]
+  cache: [redis, memcached, database]
+
+detect:
+  # Every file in one group must exist.
+  markers:
+    - [artisan, composer.json]
+  # A project is this framework when this file requires Statamic.
+  manifest: composer.json
+  pattern: '/statamic\\?\/cms/'

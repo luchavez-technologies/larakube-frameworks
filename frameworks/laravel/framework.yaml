@@ -1,0 +1,54 @@
+slug: laravel
+label: Laravel
+description: A full PHP web app with a database and background queue.
+category: fullstack
+tech: PHP
+beta: false
+
+# What the LaraKube CLI and LaraKube Cloud may do with it. Queue workers and the scheduler are not
+# listed: a Laravel PHP app gets them from its own features (Horizon, queues, task scheduling), not
+# from the parts every compiled Laravel app runs.
+traits:
+  - joins_commons
+  - laravel_app
+  - laravel_cli
+  - deployable
+
+scaffold:
+  command: new
+  laravel_cli_flag: --php
+
+console:
+  # Runs a console command in the app.
+  built: php artisan
+
+development:
+  command: composer run dev
+  ports:
+    - { name: App, port: 8000 }
+    - { name: Vite, port: 5173 }
+
+workspace_runtime: php
+
+deploy:
+  container_port: 80
+  health_path: /up
+  proxy_command: php artisan
+  # Run once the app's .env exists.
+  post_env_setup: php artisan key:generate --no-interaction
+
+public_env_prefixes: [VITE_]
+
+drivers:
+  database: [postgres, mysql, mariadb, sqlite]
+  cache: [redis, memcached, database]
+
+detect:
+  # Every file in one group must exist.
+  markers:
+    - [artisan, composer.json]
+  # A project is this framework when this file requires the Laravel framework.
+  manifest: composer.json
+  pattern: '/laravel\\?\/framework/'
+  # Unless it also requires a framework built on Laravel, which is then the better answer.
+  unless: '/statamic\\?\/cms/'
