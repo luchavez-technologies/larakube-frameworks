@@ -202,3 +202,9 @@ it('lists the starter kits a framework\'s installer offers', function (): void {
         ->and(app(Frameworks::class)->find('laravel-go')->kits)->toBe([])
         ->and(app(Frameworks::class)->find('statamic')->kits)->toBe([]);
 });
+
+it('lists what a new app can start with besides the installer\'s choices', function (): void {
+    expect(array_keys(app(Frameworks::class)->find('laravel')->features))->toBe(['horizon', 'reverb', 'scout'])
+        ->and(app(Frameworks::class)->find('laravel-go')->features)->toBe([])
+        ->and(app(Frameworks::class)->find('statamic')->features)->toBe([]);
+});

@@ -25,6 +25,12 @@ scaffold:
     vue: Vue
     svelte: Svelte
     livewire: Livewire
+  # What a new app can start with on top of the installer's choices. The LaraKube CLI installs each
+  # one after the app is made, the way `larakube new` does.
+  features:
+    horizon: "Horizon: a dashboard for background jobs"
+    reverb: "Reverb: live updates without refreshing the page"
+    scout: "Scout: search across your records"
 
 console:
   # Runs a console command in the app.

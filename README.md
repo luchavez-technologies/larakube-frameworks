@@ -21,7 +21,7 @@ $rust->migrateCommand();   // "./app migrate --force"
 view($rust->dockerfileView())->render();
 ```
 
-A framework's `scaffold.builder` names the image that holds its official installer (`laravel new`, `statamic new`). `$rust->builderImage()` is that image's full name; the LaraKube CLI starts it on a developer's computer, and LaraKube Cloud runs its new-project job in it. `Framework::invalidAppName('1shop')` says why a name can't name a new app. `$laravel->kits` lists the starter kits its installer offers, as flag name => label.
+A framework's `scaffold.builder` names the image that holds its official installer (`laravel new`, `statamic new`). `$rust->builderImage()` is that image's full name; the LaraKube CLI starts it on a developer's computer, and LaraKube Cloud runs its new-project job in it. `Framework::invalidAppName('1shop')` says why a name can't name a new app. `$laravel->kits` lists the starter kits its installer offers, as flag name => label. `scaffold.features` lists what a new app can start with on top of the installer's own choices (name => label); the LaraKube CLI installs each one after the app is made.
 
 Every definition is checked when it is read: a missing field or one of the wrong kind throws `InvalidFramework`, naming the framework and the field.
 

@@ -58,6 +58,13 @@ final readonly class Framework
          * @var array<string, string>
          */
         public array $kits,
+        /**
+         * What a new app can start with besides the installer's own choices, as name => label. The
+         * LaraKube CLI knows each name as one of its features and installs it once the app is made.
+         *
+         * @var array<string, string>
+         */
+        public array $features,
         public ?string $consoleCommand,
         public ?string $sourceConsoleCommand,
         public array $rebuildScripts,
@@ -146,6 +153,13 @@ final readonly class Framework
             }
         }
 
+        $features = $field->stringMap('scaffold.features');
+        foreach (array_keys($features) as $feature) {
+            if (preg_match('/^[a-z][a-z0-9-]*$/', (string) $feature) !== 1) {
+                throw InvalidFramework::field($slug, 'scaffold.features', 'feature names such as horizon, each with a label');
+            }
+        }
+
         $builder = $field->nullableString('scaffold.builder');
         if ($builder !== null && preg_match('/^[a-z][a-z0-9-]*:[0-9]+(\.[0-9]+)*$/', $builder) !== 1) {
             throw InvalidFramework::field($slug, 'scaffold.builder', '<image>:<version>, such as php:8.5');
@@ -181,6 +195,7 @@ final readonly class Framework
             laravelCliFlag: $field->nullableString('scaffold.laravel_cli_flag'),
             builder: $builder,
             kits: $kits,
+            features: $features,
             consoleCommand: $field->nullableString('console.built'),
             sourceConsoleCommand: $field->nullableString('console.source'),
             rebuildScripts: $field->strings('rebuild.scripts'),
