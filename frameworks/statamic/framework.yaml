@@ -11,15 +11,9 @@ traits:
   - joins_commons
   - laravel_app
   - deployable
-  - npm_lock_optional
 
 scaffold:
   command: statamic:new
-
-# Where a new app starts from, as `statamic new` makes it without a starter kit: the newest stable
-# release of this repository, unpacked without its top folder.
-starter:
-  repository: statamic/statamic
 
 console:
   # Runs a console command in the app.

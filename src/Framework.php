@@ -22,8 +22,6 @@ final readonly class Framework
         'deployable',
         'uses_npm',
         'hidden',
-        // The image builds without a package-lock.json, as a new app has none yet.
-        'npm_lock_optional',
     ];
 
     /**

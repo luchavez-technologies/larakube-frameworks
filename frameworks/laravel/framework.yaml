@@ -13,16 +13,10 @@ traits:
   - laravel_app
   - laravel_cli
   - deployable
-  - npm_lock_optional
 
 scaffold:
   command: new
   laravel_cli_flag: --php
-
-# Where a new app starts from, as `laravel new` makes it without a starter kit: the newest stable
-# release of this repository, unpacked without its top folder.
-starter:
-  repository: laravel/laravel
 
 console:
   # Runs a console command in the app.
