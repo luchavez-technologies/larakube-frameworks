@@ -211,6 +211,6 @@ it('starts a new Laravel app from laravel/laravel as it is, and builds it before
     expect($laravel->starter?->repository)->toBe('laravel/laravel')
         ->and($laravel->starter->name(['composer.json' => '{}'], 'shop'))->toBe(['composer.json' => '{}'])
         ->and($laravel->has('npm_lock_optional'))->toBeTrue()
-        ->and(app(Frameworks::class)->find('statamic')->starter)->toBeNull()
+        ->and(app(Frameworks::class)->find('statamic')->starter?->repository)->toBe('statamic/statamic')
         ->and(app(Frameworks::class)->find('laravel-go')->has('npm_lock_optional'))->toBeFalse();
 });
