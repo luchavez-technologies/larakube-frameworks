@@ -3,7 +3,6 @@
 use LaraKube\Frameworks\Framework;
 use LaraKube\Frameworks\Frameworks;
 use LaraKube\Frameworks\InvalidFramework;
-use LaraKube\Frameworks\Starter;
 use Symfony\Component\Yaml\Yaml;
 
 it('reads every framework in the package', function (): void {
@@ -71,22 +70,8 @@ it('refuses a definition in a folder of another name', function (): void {
     expect(fn () => Framework::fromArray($data, '/x/rust'))->toThrow(InvalidFramework::class, 'folder named laravel-rust');
 });
 
-it('says where a new Laravel Rust app starts from and names it', function (): void {
-    $starter = app(Frameworks::class)->find('laravel-rust')->starter;
-
-    expect($starter->repository)->toBe('laravel/rust');
-
-    $files = $starter->name([
-        'Cargo.toml' => "[package]\nname = \"laravel-rust-skeleton\"\nversion = \"0.1.0\"\n\n[dependencies]\nname = \"other\"\n",
-        'src/main.rs' => 'fn main() {}',
-    ], 'shop');
-
-    expect($files['Cargo.toml'])->toBe("[package]\nname = \"shop\"\nversion = \"0.1.0\"\n\n[dependencies]\nname = \"other\"\n")
-        ->and($files['src/main.rs'])->toBe('fn main() {}');
-});
-
 it('refuses an app name the Laravel CLI would refuse', function (string $name): void {
-    expect(Starter::invalidName($name))->not->toBeNull();
+    expect(Framework::invalidAppName($name))->not->toBeNull();
 })->with(['1shop', 'my shop', 'shop.app', '']);
 
 it('finds a Laravel Go project by its Laravel module', function (): void {
@@ -102,15 +87,6 @@ it('finds a Laravel Go project by its Laravel module', function (): void {
 
     unlink("{$project}/go.mod");
     rmdir($project);
-});
-
-it('starts a new Laravel Go app as its release is, since its imports use the module path', function (): void {
-    $starter = app(Frameworks::class)->find('laravel-go')->starter;
-    $files = ['go.mod' => "module app\n", 'main.go' => "import \"app/bootstrap\"\n"];
-
-    expect($starter->repository)->toBe('laravel/go')
-        ->and($starter->nameIn)->toBeNull()
-        ->and($starter->name($files, 'shop'))->toBe($files);
 });
 
 it('says how local development compiles the app once', function (string $slug, string $command, array $extensions): void {
@@ -205,7 +181,18 @@ it('refuses a Dockerfile borrowed from a framework that has none', function (): 
         ->toThrow(InvalidFramework::class, 'deploy.dockerfile');
 });
 
-it('leaves making a new Laravel or Statamic app to their official installers', function (): void {
-    expect(app(Frameworks::class)->find('laravel')->starter)->toBeNull()
-        ->and(app(Frameworks::class)->find('statamic')->starter)->toBeNull();
+test('a framework names the builder image its new apps are made in', function (string $slug, string $image): void {
+    expect(app(Frameworks::class)->find($slug)?->builderImage())->toBe($image);
+})->with([
+    ['laravel', 'ghcr.io/luchavez-technologies/larakube-builder/php:8.5'],
+    ['statamic', 'ghcr.io/luchavez-technologies/larakube-builder/php:8.5'],
+    ['laravel-go', 'ghcr.io/luchavez-technologies/larakube-builder/go:1.27'],
+    ['laravel-rust', 'ghcr.io/luchavez-technologies/larakube-builder/rust:1.100'],
+]);
+
+it('names no starter repo, since a new app is made by its official installer', function (): void {
+    foreach (app(Frameworks::class)->all() as $framework) {
+        expect(property_exists($framework, 'starter'))->toBeFalse()
+            ->and($framework->builder)->not->toBeNull();
+    }
 });

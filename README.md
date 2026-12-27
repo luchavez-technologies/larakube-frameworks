@@ -21,7 +21,7 @@ $rust->migrateCommand();   // "./app migrate --force"
 view($rust->dockerfileView())->render();
 ```
 
-A framework with a `starter` says where a new app begins: the newest stable release of a GitHub repository, as `laravel new` makes it. `$rust->starter->name($files, 'shop')` writes the app's name into the starter's files.
+A framework's `scaffold.builder` names the image that holds its official installer (`laravel new`, `statamic new`). `$rust->builderImage()` is that image's full name; the LaraKube CLI starts it on a developer's computer, and LaraKube Cloud runs its new-project job in it. `Framework::invalidAppName('1shop')` says why a name can't name a new app.
 
 Every definition is checked when it is read: a missing field or one of the wrong kind throws `InvalidFramework`, naming the framework and the field.
 

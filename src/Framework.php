@@ -50,6 +50,8 @@ final readonly class Framework
         public array $traits,
         public string $scaffoldCommand,
         public ?string $laravelCliFlag,
+        /** The builder image a new app is made in, as `<image>:<version>` of the larakube-builder repository. */
+        public ?string $builder,
         public ?string $consoleCommand,
         public ?string $sourceConsoleCommand,
         public array $rebuildScripts,
@@ -79,11 +81,27 @@ final readonly class Framework
         public ?string $detectPattern,
         public array $repoFiles,
         public string $directory,
-        public ?Starter $starter = null,
         public ?string $detectUnless = null,
         public array $phpExtensions = [],
         public ?string $dockerfileOf = null,
     ) {}
+
+    /** Why `name` can't name a new app, or null when it can. The Laravel CLI's own rule. */
+    public static function invalidAppName(string $name): ?string
+    {
+        return preg_match('/^[A-Za-z][A-Za-z0-9_-]*$/', $name) === 1
+            ? null
+            : 'An app name starts with a letter and has only letters, digits, hyphens or underscores.';
+    }
+
+    /** Where the builder images are published. */
+    public const BUILDER_REGISTRY = 'ghcr.io/luchavez-technologies/larakube-builder';
+
+    /** The full name of the image a new app is made in, or null when the framework names none. */
+    public function builderImage(): ?string
+    {
+        return $this->builder === null ? null : self::BUILDER_REGISTRY.'/'.$this->builder;
+    }
 
     /** Reads a framework's folder: its framework.yaml, with the Dockerfile template beside it. */
     public static function fromDirectory(string $directory): self
@@ -115,14 +133,10 @@ final readonly class Framework
             }
         }
 
-        $starterRepository = $field->nullableString('starter.repository');
-        if ($starterRepository !== null && preg_match('#^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$#', $starterRepository) !== 1) {
-            throw InvalidFramework::field($slug, 'starter.repository', 'owner/name');
+        $builder = $field->nullableString('scaffold.builder');
+        if ($builder !== null && preg_match('/^[a-z][a-z0-9-]*:[0-9]+(\.[0-9]+)*$/', $builder) !== 1) {
+            throw InvalidFramework::field($slug, 'scaffold.builder', '<image>:<version>, such as php:8.5');
         }
-        $starter = $starterRepository === null ? null : new Starter(
-            $starterRepository,
-            $field->nullableString('starter.name_in') === null ? null : $field->oneOf('starter.name_in', Starter::NAME_IN),
-        );
 
         $pattern = $field->nullableString('detect.pattern');
 
@@ -152,6 +166,7 @@ final readonly class Framework
             traits: $traits,
             scaffoldCommand: $field->string('scaffold.command'),
             laravelCliFlag: $field->nullableString('scaffold.laravel_cli_flag'),
+            builder: $builder,
             consoleCommand: $field->nullableString('console.built'),
             sourceConsoleCommand: $field->nullableString('console.source'),
             rebuildScripts: $field->strings('rebuild.scripts'),
@@ -181,7 +196,6 @@ final readonly class Framework
             detectPattern: $pattern,
             repoFiles: $field->strings('detect.repo_files'),
             directory: $directory,
-            starter: $starter,
             detectUnless: $unless,
             phpExtensions: $field->strings('php_extensions'),
             dockerfileOf: $dockerfileOf,

@@ -17,6 +17,8 @@ traits:
 scaffold:
   command: new
   laravel_cli_flag: --php
+  # The larakube-builder image that holds this framework's installer.
+  builder: php:8.5
 
 console:
   # Runs a console command in the app.
