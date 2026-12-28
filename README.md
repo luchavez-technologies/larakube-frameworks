@@ -25,9 +25,13 @@ A framework's `scaffold.builder` names the image that holds its official install
 
 Every definition is checked when it is read: a missing field or one of the wrong kind throws `InvalidFramework`, naming the framework and the field.
 
-A framework built the same way as another names it in `deploy.dockerfile` and has no template of its own: Statamic is built from Laravel's. `php_extensions` lists what a PHP framework needs installed. `detect.unless` is a pattern that rules a project out, so a Statamic app, which also requires Laravel, is not taken for a plain Laravel one.
+A framework built the same way as another names it in `deploy.dockerfile` and has no template of its own: Statamic and WordPress are built from Laravel's. `php_extensions` lists what a PHP framework needs installed. `detect.unless` is a pattern that rules a project out, so a Statamic app, which also requires Laravel, is not taken for a plain Laravel one.
 
 The PHP Dockerfile takes plain values (PHP version, server, extensions and so on, listed at its top), so it knows nothing about whoever renders it.
+
+A project folder is a framework's when one group of its `detect.markers` exists and, if it names a `detect.manifest`, that file matches `detect.pattern`. A group under `detect.alone` is enough by itself: WordPress is found by Bedrock in `composer.json`, or by `wp-config.php` alone.
+
+A framework with the `hidden` trait is kept out of pickers and names no builder.
 
 ## Adding a framework
 

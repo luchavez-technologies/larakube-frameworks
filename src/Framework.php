@@ -39,6 +39,7 @@ final readonly class Framework
      * @param  list<list<string>>  $markerFiles
      * @param  list<string>  $repoFiles
      * @param  list<string>  $phpExtensions
+     * @param  list<list<string>>  $aloneMarkerFiles
      */
     public function __construct(
         public string $slug,
@@ -97,6 +98,7 @@ final readonly class Framework
         public ?string $detectUnless = null,
         public array $phpExtensions = [],
         public ?string $dockerfileOf = null,
+        public array $aloneMarkerFiles = [],
     ) {}
 
     /** Why `name` can't name a new app, or null when it can. The Laravel CLI's own rule. */
@@ -228,6 +230,7 @@ final readonly class Framework
             detectUnless: $unless,
             phpExtensions: $field->strings('php_extensions'),
             dockerfileOf: $dockerfileOf,
+            aloneMarkerFiles: $field->groups('detect.alone'),
         );
     }
 
@@ -270,9 +273,16 @@ final readonly class Framework
             : null;
     }
 
-    /** Whether a project folder holds this framework: its marker files, and what its manifest requires. */
+    /**
+     * Whether a project folder holds this framework: its marker files, and what its manifest requires.
+     * A group under `detect.alone` is enough by itself.
+     */
     public function matches(string $projectPath): bool
     {
+        if ($this->hasGroup($this->aloneMarkerFiles, $projectPath)) {
+            return true;
+        }
+
         if ($this->detectManifest !== null) {
             $manifest = "{$projectPath}/{$this->detectManifest}";
 
@@ -292,7 +302,13 @@ final readonly class Framework
     /** Whether every file of one marker group is in the folder. */
     private function hasMarkers(string $projectPath): bool
     {
-        foreach ($this->markerFiles as $group) {
+        return $this->hasGroup($this->markerFiles, $projectPath);
+    }
+
+    /** @param  list<list<string>>  $groups */
+    private function hasGroup(array $groups, string $projectPath): bool
+    {
+        foreach ($groups as $group) {
             if ($group !== [] && array_filter($group, fn (string $file): bool => ! file_exists("{$projectPath}/{$file}")) === []) {
                 return true;
             }

@@ -1,0 +1,45 @@
+slug: wordpress
+label: WordPress (Bedrock)
+description: Modern WordPress with Composer and 12-factor configuration.
+category: cms
+tech: PHP
+beta: false
+
+# Kept out of pickers for now: `larakube wordpress:new` makes one, and an existing one is detected.
+traits:
+  - joins_commons
+  - deployable
+  - hidden
+
+scaffold:
+  command: wordpress:new
+
+development:
+  command: php -S 0.0.0.0:8000 -t web
+  ports:
+    - { name: App, port: 8000 }
+
+workspace_runtime: php
+
+deploy:
+  container_port: 80
+  # Bedrock serves WordPress core from web/wp; no database is needed to answer.
+  health_path: /wp/wp-includes/version.php
+  proxy_command: wp
+  # Bedrock has no browser assets to build; its image is Laravel's with those steps left out.
+  dockerfile: laravel
+
+drivers:
+  database: [mysql, mariadb]
+  cache: [redis, memcached]
+
+detect:
+  # Every file in one group must exist.
+  markers:
+    - [composer.json]
+  # A project is this framework when this file requires Bedrock.
+  manifest: composer.json
+  pattern: '/roots\\?\/bedrock/'
+  # Or when one of these groups exists, whatever the manifest says.
+  alone:
+    - [wp-config.php]

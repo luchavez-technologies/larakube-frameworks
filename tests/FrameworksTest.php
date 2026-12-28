@@ -192,8 +192,12 @@ test('a framework names the builder image its new apps are made in', function (s
 
 it('names no starter repo, since a new app is made by its official installer', function (): void {
     foreach (app(Frameworks::class)->all() as $framework) {
-        expect(property_exists($framework, 'starter'))->toBeFalse()
-            ->and($framework->builder)->not->toBeNull();
+        expect(property_exists($framework, 'starter'))->toBeFalse();
+
+        // A framework kept out of pickers is made on a developer's machine only, so it names no builder.
+        if (! $framework->has('hidden')) {
+            expect($framework->builder)->not->toBeNull();
+        }
     }
 });
 
@@ -207,4 +211,47 @@ it('lists what a new app can start with besides the installer\'s choices', funct
     expect(array_keys(app(Frameworks::class)->find('laravel')->features))->toBe(['horizon', 'reverb', 'scout'])
         ->and(app(Frameworks::class)->find('laravel-go')->features)->toBe([])
         ->and(app(Frameworks::class)->find('statamic')->features)->toBe([]);
+});
+
+it('defines WordPress as a hidden PHP framework built from Laravel\'s Dockerfile', function (): void {
+    $wordpress = app(Frameworks::class)->find('wordpress');
+
+    expect($wordpress->label)->toBe('WordPress (Bedrock)')
+        ->and($wordpress->has('hidden'))->toBeTrue()
+        ->and($wordpress->has('joins_commons'))->toBeTrue()
+        ->and($wordpress->has('deployable'))->toBeTrue()
+        ->and($wordpress->has('laravel_app'))->toBeFalse()
+        ->and($wordpress->builder)->toBeNull()
+        ->and($wordpress->scaffoldCommand)->toBe('wordpress:new')
+        ->and($wordpress->dockerfileView())->toBe(app(Frameworks::class)->find('laravel')->dockerfileView())
+        ->and($wordpress->databaseDrivers)->toBe(['mysql', 'mariadb'])
+        ->and($wordpress->cacheDrivers)->toBe(['redis', 'memcached'])
+        ->and($wordpress->healthProbePath)->toBe('/wp/wp-includes/version.php')
+        ->and($wordpress->proxyCommand)->toBe('wp')
+        ->and($wordpress->devCommand)->toBe('php -S 0.0.0.0:8000 -t web')
+        ->and($wordpress->workspaceRuntime)->toBe('php')
+        ->and($wordpress->publicEnvPrefixes)->toBe([])
+        ->and($wordpress->migrateCommand())->toBeNull();
+});
+
+it('finds WordPress by Bedrock in composer.json, or by wp-config.php alone', function (): void {
+    $project = sys_get_temp_dir().'/frameworks-wordpress-'.bin2hex(random_bytes(4));
+    mkdir($project);
+    $frameworks = app(Frameworks::class);
+
+    file_put_contents("{$project}/composer.json", '{"require": {"laravel\/framework": "^12.0"}}');
+    expect($frameworks->find('wordpress')->matches($project))->toBeFalse();
+
+    file_put_contents("{$project}/composer.json", '{"require": {"roots\/bedrock": "^1.0"}}');
+    expect($frameworks->find('wordpress')->matches($project))->toBeTrue()
+        ->and($frameworks->find('laravel')->matches($project))->toBeFalse();
+
+    unlink("{$project}/composer.json");
+    expect($frameworks->find('wordpress')->matches($project))->toBeFalse();
+
+    touch("{$project}/wp-config.php");
+    expect($frameworks->find('wordpress')->matches($project))->toBeTrue();
+
+    unlink("{$project}/wp-config.php");
+    rmdir($project);
 });
