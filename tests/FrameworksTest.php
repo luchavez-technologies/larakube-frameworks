@@ -127,6 +127,15 @@ it('builds a Statamic app as a Laravel app, with the extensions Statamic needs',
         ->and($statamic->scaffoldCommand)->toBe('statamic:new');
 });
 
+it('compiles a Go app on the computer that builds it, for the processor of the server', function (): void {
+    $dockerfile = view(app(Frameworks::class)->find('laravel-go')->dockerfileView())->render();
+
+    expect($dockerfile)->toContain('FROM --platform=$BUILDPLATFORM docker.io/library/node:')
+        ->toContain('FROM --platform=$BUILDPLATFORM docker.io/library/golang:')
+        ->toContain('GOOS=$TARGETOS GOARCH=$TARGETARCH go build')
+        ->toMatch('#^FROM ghcr\.io/luchavez-technologies/larakube-runtime/go:\S+ AS deploy$#m');
+});
+
 it('renders the PHP Dockerfile from what it is given', function (array $with, array $has, array $lacks): void {
     $dockerfile = view(app(Frameworks::class)->find('laravel')->dockerfileView(), [
         'phpVersion' => '8.4', 'serverVariation' => 'frankenphp', 'osSuffix' => '', 'phpExtensions' => [],

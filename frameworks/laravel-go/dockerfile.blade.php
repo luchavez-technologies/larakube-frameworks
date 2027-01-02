@@ -2,7 +2,8 @@
 ############################################
 # Build
 ############################################
-FROM docker.io/library/node:24-alpine AS node-builder
+# Both build stages run on this computer's own processor. Only the result is for the server's.
+FROM --platform=$BUILDPLATFORM docker.io/library/node:24-alpine AS node-builder
 WORKDIR /src
 
 COPY package*.json ./
@@ -14,7 +15,7 @@ RUN npm run build
 ############################################
 # Go Build
 ############################################
-FROM docker.io/library/golang:1.27-bookworm AS go-builder
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.27-bookworm AS go-builder
 WORKDIR /src
 
 COPY go.mod go.sum ./
@@ -27,7 +28,9 @@ COPY . .
 
 {{-- CGO_ENABLED=0 for static binary; adjust if SQLite/CGO deps are needed --}}
 ENV CGO_ENABLED=0
-RUN mkdir -p /out && go build -trimpath -ldflags="-s -w" -o /out/app .
+ARG TARGETOS
+ARG TARGETARCH
+RUN mkdir -p /out && GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/app .
 
 ############################################
 # Runtime
